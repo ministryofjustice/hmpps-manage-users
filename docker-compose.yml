@@ -13,6 +13,19 @@ services:
       - POSTGRES_USER=admin
       - POSTGRES_DB=auth-db
 
+  manage-users-db:
+    image: postgres:18
+    networks:
+      - hmpps
+    container_name: manage-users-db
+    restart: always
+    ports:
+      - "5434:5432"
+    environment:
+      - POSTGRES_PASSWORD=admin_password
+      - POSTGRES_USER=admin
+      - POSTGRES_DB=manage-users-db
+
   redis:
     image: 'redis:7.4'
     networks:
@@ -42,6 +55,8 @@ services:
     container_name: manage-users-api_mhaa
     depends_on:
       - hmpps-auth
+      - manage-users-db
+      - localstack
     ports:
       - "9091:8080"
     healthcheck:
@@ -51,9 +66,12 @@ services:
       - SPRING_PROFILES_ACTIVE=dev
       - HMPPS_AUTH_ENDPOINT_URL=http://hmpps-auth:8080/auth
       - EXTERNAL_USERS_ENDPOINT_URL=http://hmpps-external-users-api:8080
-
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://manage-users-db:5432/manage-users-db
+      - SPRING_DATASOURCE_USERNAME=admin
+      - SPRING_DATASOURCE_PASSWORD=admin_password
+      - HMPPS_SQS_LOCALSTACKURL=http://localstack:4566
   nomis-user-roles-api:
-    image: quay.io/hmpps/nomis-user-roles-api:latest
+    image: ghcr.io/ministryofjustice/nomis-user-roles-api:latest
     networks:
       - hmpps
     container_name: nomis-user-roles-api
@@ -75,6 +93,7 @@ services:
     container_name: hmpps-external-users-api
     depends_on:
       - hmpps-auth
+      - localstack
     ports:
       - "8083:8080"
     healthcheck:
@@ -85,9 +104,12 @@ services:
       - API_BASE_URL_OAUTH=http://hmpps-auth:8080/auth
       - SPRING_R2DBC_URL=r2dbc:postgresql://auth-db:5432/auth-db?sslmode=prefer
       - SPRING_FLYWAY_URL=jdbc:postgresql://auth-db:5432/auth-db?sslmode=prefer
+      - SPRING_FLYWAY_ENABLED=false
+      - HMPPS_SQS_LOCALSTACKURL=http://localstack:4566
+      - HMPPS_SQS_QUEUES_AUDIT_DLQNAME=auditDlq
 
   hmpps-audit-api:
-    image: quay.io/hmpps/hmpps-audit-api:latest
+    image: ghcr.io/ministryofjustice/hmpps-audit-api:latest
     container_name: hmpps-audit-api
     networks:
       - hmpps
