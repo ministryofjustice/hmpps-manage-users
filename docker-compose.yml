@@ -1,7 +1,7 @@
 services:
 
   auth-db:
-    image: postgres:18
+    image: postgres:19
     networks:
       - hmpps
     container_name: auth-db
@@ -14,7 +14,7 @@ services:
       - POSTGRES_DB=auth-db
 
   manage-users-db:
-    image: postgres:18
+    image: postgres:19
     networks:
       - hmpps
     container_name: manage-users-db
