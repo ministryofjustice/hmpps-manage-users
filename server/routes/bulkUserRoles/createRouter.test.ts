@@ -306,15 +306,16 @@ describe('submit', () => {
     expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).toHaveBeenCalledTimes(1)
   })
 
-  it('does not submit the job when the attempt cannot be audited', async () => {
+  it('still submits the job when the attempt cannot be audited', async () => {
     auditService.logAuditEvent.mockRejectedValueOnce(new Error('sqs down'))
     const a = agent()
     await completeRequest(a)
 
     const res = await a.post(submitUrl)
 
-    expect(res.status).toBe(HttpStatusCode.INTERNAL_SERVER_ERROR)
-    expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).not.toHaveBeenCalled()
+    expect(res.status).toBe(HttpStatusCode.OK)
+    expect(res.text).toContain(paths.bulkUserRoles.view.list.pattern)
+    expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).toHaveBeenCalledTimes(1)
   })
 
   it('still flashes an error and redirects when the failure audit fails', async () => {

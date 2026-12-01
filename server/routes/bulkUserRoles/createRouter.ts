@@ -234,8 +234,15 @@ export default (services: Services): Router => {
     const targetUsers = await bulkUserRolesService.getUserIdsFromCsv(usersCsv)
 
     // The whole multi-page journey is audited as a single business action, with the submitted data in the details.
-    // TODO: targetUsers is sent in full - if the audit message size limit is hit for very large files this will need
-    // chunking or a cap.
+    // targetUsers is sent in full, so very large files can exceed the 256 KiB (262,144 byte) SQS audit message limit.
+    // Each username costs its length + 5 bytes in the message, on top of ~500-650 bytes of fixed content (more with a
+    // long Jira reference or filename). Roughly, the audit message overflows at about:
+    //   - 17,000 users with 10 character usernames
+    //   - 15,000 users with 12 character usernames
+    //   - 7,500 users with 30 character usernames (the NOMIS maximum)
+    // The SUCCESS and FAILURE events are a little larger than ATTEMPT (job id / failure reason), so overflow slightly
+    // sooner. When that happens the audit error is logged and the job is still submitted, so the audit trail will be
+    // missing the request-level events (the API's own per-item events are unaffected).
     const requestDetails = {
       jiraReference,
       roles,
@@ -244,26 +251,22 @@ export default (services: Services): Router => {
       targetUsers,
     }
     const correlationId = crypto.randomUUID()
-    const audit = (what: EventType, extraDetails?: object) =>
-      auditService.logAuditEvent({
-        what,
-        who: username,
-        subjectType: 'NOT_APPLICABLE',
-        correlationId,
-        details: { ...requestDetails, ...extraDetails },
-      })
-
-    // The outcome is already decided once the API has responded, so a failure to record it must not change what the
-    // user sees (or leave the request in the session, which would let them submit a duplicate job).
-    const auditOutcome = async (what: EventType, extraDetails?: object) => {
+    // A failure to record an audit event is logged but never changes what the user sees, or stops the job being
+    // submitted (or leaves the request in the session, which would let them submit a duplicate job).
+    const audit = async (what: EventType, extraDetails?: object) => {
       try {
-        await audit(what, extraDetails)
+        await auditService.logAuditEvent({
+          what,
+          who: username,
+          subjectType: 'NOT_APPLICABLE',
+          correlationId,
+          details: { ...requestDetails, ...extraDetails },
+        })
       } catch (auditError) {
         logger.error(`failed to record ${what} audit event, correlationId ${correlationId}`, auditError)
       }
     }
 
-    // Recording the attempt is deliberately blocking: if the intent cannot be audited, the action is not performed.
     await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_ATTEMPT)
 
     let jobId: string
@@ -272,7 +275,7 @@ export default (services: Services): Router => {
       jobId = response.id
     } catch (err) {
       logger.error('submit bulk user roles request unsuccessful', err)
-      await auditOutcome(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_FAILURE, {
+      await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_FAILURE, {
         failureReason: err instanceof Error ? err.message : String(err),
       })
       flashErrors(req, [{ text: 'Internal Server Error' }])
@@ -280,7 +283,7 @@ export default (services: Services): Router => {
     }
 
     delete req.session.bulkUserRolesRequest
-    await auditOutcome(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_SUCCESS, { bulkUserJobId: jobId })
+    await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_SUCCESS, { bulkUserJobId: jobId })
 
     return res.render('pages/bulkUserRoles/confirmation', {
       jiraReference,
