@@ -253,6 +253,17 @@ export default (services: Services): Router => {
         details: { ...requestDetails, ...extraDetails },
       })
 
+    // The outcome is already decided once the API has responded, so a failure to record it must not change what the
+    // user sees (or leave the request in the session, which would let them submit a duplicate job).
+    const auditOutcome = async (what: EventType, extraDetails?: object) => {
+      try {
+        await audit(what, extraDetails)
+      } catch (auditError) {
+        logger.error(`failed to record ${what} audit event, correlationId ${correlationId}`, auditError)
+      }
+    }
+
+    // Recording the attempt is deliberately blocking: if the intent cannot be audited, the action is not performed.
     await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_ATTEMPT)
 
     let jobId: string
@@ -261,16 +272,16 @@ export default (services: Services): Router => {
       jobId = response.id
     } catch (err) {
       logger.error('submit bulk user roles request unsuccessful', err)
-      await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_FAILURE, {
+      await auditOutcome(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_FAILURE, {
         failureReason: err instanceof Error ? err.message : String(err),
       })
       flashErrors(req, [{ text: 'Internal Server Error' }])
       return res.redirect(paths.bulkUserRoles.create.summary.pattern)
     }
 
-    await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_SUCCESS, { bulkUserJobId: jobId })
-
     delete req.session.bulkUserRolesRequest
+    await auditOutcome(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_SUCCESS, { bulkUserJobId: jobId })
+
     return res.render('pages/bulkUserRoles/confirmation', {
       jiraReference,
       viewRequestsUrl: paths.bulkUserRoles.view.list.pattern,

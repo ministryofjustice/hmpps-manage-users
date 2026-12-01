@@ -292,6 +292,43 @@ describe('submit', () => {
     expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).toHaveBeenCalledTimes(1)
   })
 
+  it('shows the confirmation and clears the request when the success audit fails', async () => {
+    auditService.logAuditEvent.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('sqs down'))
+    const a = agent()
+    await completeRequest(a)
+
+    const res = await a.post(submitUrl)
+
+    expect(res.status).toBe(HttpStatusCode.OK)
+    expect(res.text).toContain(paths.bulkUserRoles.view.list.pattern)
+    const resubmit = await a.post(submitUrl)
+    expect(resubmit.headers.location).toBe(summaryUrl)
+    expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not submit the job when the attempt cannot be audited', async () => {
+    auditService.logAuditEvent.mockRejectedValueOnce(new Error('sqs down'))
+    const a = agent()
+    await completeRequest(a)
+
+    const res = await a.post(submitUrl)
+
+    expect(res.status).toBe(HttpStatusCode.INTERNAL_SERVER_ERROR)
+    expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).not.toHaveBeenCalled()
+  })
+
+  it('still flashes an error and redirects when the failure audit fails', async () => {
+    bulkUserRolesService.submitBulkUserRoleAdditionsJob.mockRejectedValue(new Error('boom'))
+    auditService.logAuditEvent.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('sqs down'))
+    const a = agent()
+    await completeRequest(a)
+
+    const res = await a.post(submitUrl)
+
+    expect(res.headers.location).toBe(summaryUrl)
+    expect(flashStore.errors).toEqual([{ text: 'Internal Server Error' }])
+  })
+
   it('audits a failure, flashes an error and keeps the request when the submit fails', async () => {
     bulkUserRolesService.submitBulkUserRoleAdditionsJob.mockRejectedValue(new Error('boom'))
     const a = agent()
