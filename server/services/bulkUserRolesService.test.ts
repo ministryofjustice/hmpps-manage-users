@@ -35,18 +35,6 @@ describe('BulkUserRolesService', () => {
       buffer: Buffer.from(content),
     }) as Express.Multer.File
 
-  describe('getSelectableRoles', () => {
-    it('delegates to the api client', async () => {
-      const response: UserRole[] = [{ roleCode: 'ROLE_1', roleName: 'Role 1', roleDescription: 'Role 1 description' }]
-      apiClient.searchableRoles.mockResolvedValue(response)
-
-      const result = await service.getSelectableRoles(token)
-
-      expect(apiClient.searchableRoles).toHaveBeenCalledWith(token)
-      expect(result).toBe(response)
-    })
-  })
-
   describe('getBulkUserRoleAdditionsJobs', () => {
     it('delegates to the api client', async () => {
       const response = { content: [], totalElements: 0 } as unknown as PagedList<BulkUserRoleAdditionsJobSummary>

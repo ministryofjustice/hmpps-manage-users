@@ -20,6 +20,8 @@ import { EventType } from '../audit'
 import BulkUserRolesService, { CsvValidationError } from '../../services/bulkUserRolesService'
 import { BulkUserRolesRequestSession, BulkUserRolesSummary } from './types'
 import { validateJiraReference, validateSelectedRoles } from '../../presentation/validation/bulkUserRolesValidation'
+import RolesService from '../../services/rolesService'
+import { HmppsUser } from '../../interfaces/hmppsUser'
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -92,14 +94,14 @@ const getSelectedRolesFromBody = (body: { selectedRoles?: string | string[] }): 
   return Array.isArray(selectedRoles) ? selectedRoles : [selectedRoles]
 }
 
-const getRoleOptions = async (bulkUserRolesService: BulkUserRolesService, token: string): Promise<RoleOption[]> => {
-  const roles: UserRole[] = await bulkUserRolesService.getSelectableRoles(token)
+const getRoleOptions = async (rolesService: RolesService, user: HmppsUser): Promise<RoleOption[]> => {
+  const roles: UserRole[] = await rolesService.getAssignableRoles(user)
   return roles.map(r => ({ text: r.roleName, value: r.roleCode }))
 }
 
 export default (services: Services): Router => {
   const router = Router()
-  const { auditService, bulkUserRolesService } = services
+  const { auditService, bulkUserRolesService, rolesService } = services
 
   router.use(authRoleGuardMiddleware([AuthRole.MANAGE_USER_BULK_JOBS]))
 
@@ -134,7 +136,7 @@ export default (services: Services): Router => {
     const details = getOrCreateRequestSession(req)
     const errors = formErrorsFromFlash(req)
     const body = bodyFromFlash<{ selectedRoles?: string[] }>(req)
-    const rolesList = await getRoleOptions(bulkUserRolesService, res.locals.user.token)
+    const rolesList = await getRoleOptions(rolesService, res.locals.user)
     const selectedRoles = body.selectedRoles ?? details.roles ?? []
 
     return res.render('pages/bulkUserRoles/selectRoles', {
@@ -149,7 +151,7 @@ export default (services: Services): Router => {
 
   router.post('/select-roles', async (req, res) => {
     const details = getOrCreateRequestSession(req)
-    const rolesList = await getRoleOptions(bulkUserRolesService, res.locals.user.token)
+    const rolesList = await getRoleOptions(rolesService, res.locals.user)
     const selectedRoles = getSelectedRolesFromBody(req.body)
     const errors = validateSelectedRoles(selectedRoles, rolesList, config.app.maxBulkRolesSelection)
 

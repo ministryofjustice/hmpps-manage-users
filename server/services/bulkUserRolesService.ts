@@ -16,10 +16,6 @@ export { CsvValidationError }
 export default class BulkUserRolesService {
   constructor(private readonly manageUsersApiClient: ManageUsersApiClient) {}
 
-  async getSelectableRoles(token: string): Promise<UserRole[]> {
-    return this.manageUsersApiClient.searchableRoles(token)
-  }
-
   async getBulkUserRoleAdditionsJobs(
     token: string,
     pageNumber: number,
