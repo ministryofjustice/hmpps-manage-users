@@ -47,14 +47,13 @@ export default function ipAllowListMiddleware({
   enabled: boolean
   ipAllowList: string[]
 }): RequestHandler {
-  const isAllowed = createIpMatcher(ipAllowList)
-
   if (!enabled) {
     return (_req, _res, next) => next()
   }
   if (ipAllowList.length === 0) {
     throw new Error('RESTRICTED_ROUTES_IP_ALLOW_LIST must not be empty when RESTRICTED_ROUTES_ENABLED is true')
   }
+  const isAllowed = createIpMatcher(ipAllowList)
 
   return (req, res, next) => {
     if (isAllowed(req.ip)) {

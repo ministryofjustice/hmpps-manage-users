@@ -78,17 +78,23 @@ describe('ipAllowListMiddleware', () => {
     expect(render).not.toHaveBeenCalled()
   })
 
-  it('lets everything through when disabled with no list', () => {
-    ipAllowListMiddleware({ enabled: false, ipAllowList: [] })(request('203.0.113.1'), res, next)
+  it.each([
+    { description: 'an empty list', ipAllowList: [] },
+    { description: 'an invalid list', ipAllowList: ['192.0.2.5', 'oops'] },
+  ])('lets everything through when disabled with $description', ({ ipAllowList }) => {
+    ipAllowListMiddleware({ enabled: false, ipAllowList })(request('203.0.113.1'), res, next)
 
     expect(next).toHaveBeenCalledWith()
+    expect(render).not.toHaveBeenCalled()
   })
 
   it('throws at startup when enabled with an empty list', () => {
     expect(() => ipAllowListMiddleware({ enabled: true, ipAllowList: [] })).toThrow(/must not be empty/)
   })
 
-  it.each([true, false])('throws at startup for an invalid entry when enabled is %s', enabled => {
-    expect(() => ipAllowListMiddleware({ enabled, ipAllowList: ['192.0.2.5', 'oops'] })).toThrow(/allow-list entry/)
+  it('throws at startup for an invalid entry when enabled', () => {
+    expect(() => ipAllowListMiddleware({ enabled: true, ipAllowList: ['192.0.2.5', 'oops'] })).toThrow(
+      /allow-list entry/,
+    )
   })
 })
