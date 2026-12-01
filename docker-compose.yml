@@ -185,6 +185,12 @@ services:
       - TOKEN_VERIFICATION_ENABLED=false
       - INGRESS_URL=http://localhost:3000
       - NO_HTTPS=true
+      - AUDIT_ENABLED=true
+      - AUDIT_SQS_QUEUE_URL=http://localstack:4566/000000000000/audit-queue
+      - AUDIT_SERVICE_NAME=hmpps-manage-users
+      - AUDIT_SQS_REGION=eu-west-2
+      - AWS_ACCESS_KEY_ID=x
+      - AWS_SECRET_ACCESS_KEY=x
 
 networks:
   hmpps:
