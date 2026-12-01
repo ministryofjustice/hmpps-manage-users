@@ -1,6 +1,6 @@
 import path from 'path'
 import { expect, Page, test } from '@playwright/test'
-import type { components } from '../../../server/@types/manageUsersApi'
+import { Role } from 'manageUsersApiClient'
 import { login, resetStubs } from '../../testUtils'
 import manageUsersApi from '../../mockApis/manageUsersApi'
 import { getMatchingRequests } from '../../mockApis/wiremock'
@@ -12,8 +12,6 @@ import SelectRolesPage from '../../pages/bulkUserRoles/selectRolesPage'
 import UploadUsersPage from '../../pages/bulkUserRoles/uploadUsersPage'
 import SummaryPage from '../../pages/bulkUserRoles/summaryPage'
 import ConfirmationPage from '../../pages/bulkUserRoles/confirmationPage'
-
-type Role = components['schemas']['RoleDto']
 
 const adminType = [{ adminTypeCode: 'DPS_ADM', adminTypeName: 'DPS Central Administrator' }]
 
