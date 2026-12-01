@@ -1,6 +1,6 @@
 import { Request, Response, Router } from 'express'
 import multer from 'multer'
-import { UserRole } from 'manageUsersApiClient'
+import { Role } from 'manageUsersApiClient'
 import { Services } from '../../services'
 import paths from '../paths'
 import config from '../../config'
@@ -95,7 +95,7 @@ const getSelectedRolesFromBody = (body: { selectedRoles?: string | string[] }): 
 }
 
 const getRoleOptions = async (rolesService: RolesService, user: HmppsUser): Promise<RoleOption[]> => {
-  const roles: UserRole[] = await rolesService.getAssignableRoles(user)
+  const roles: Role[] = await rolesService.getAssignableRoles(user)
   return roles.map(r => ({ text: r.roleName, value: r.roleCode }))
 }
 
