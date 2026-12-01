@@ -21,11 +21,55 @@ generic-service:
         add_header X-Robots-Tag "noindex, nofollow";
         limit_req_status 429;
     tlsSecretName: hmpps-manage-users-cert
+    # Everything except these paths is only reachable from the IPs in allowlist_envs.RESTRICTED_ROUTES_IP_ALLOW_LIST,
+    # which is set per environment (central ip groups and/or custom entries). It becomes the app's env var of the same
+    # name and the ModSecurity rule below reads the same block. Entries match on a path-segment boundary.
+    # Keep in step with the routers mounted above the IP guard in server/routes/index.ts (checked by a test).
+    unrestricted_paths:
+      # app features that are open to everyone
+      - /create-external-user
+      - /search-external-users
+      - /manage-external-users
+      # sign in/out and the pages around it
+      - /sign-in
+      - /sign-out
+      - /autherror
+      - /account-details
+      - /terms
+      - /switch-account
+      # health, monitoring and static files
+      - /health
+      - /info
+      - /ping
+      - /assets
+      - /favicon.ico
+    # deny,status:403 enforces the IP rule; set to pass in an environment for a log-only dry run
+    restricted_routes_action: deny,status:403
     modsecurity_enabled: true
     modsecurity_snippet: |
       SecRuleEngine On
       # Block Detectify scanner with 418
       SecRule REQUEST_HEADERS:User-Agent "@pm detectify Detectify DETECTIFY" "id:800003,phase:1,deny,status:418,log,tag:github_team=haha,tag:namespace={{ .Release.Namespace }}"
+      {{ $ips := list -}}
+      {{ range $key, $value := (get (.Values.allowlist_envs | default dict) "RESTRICTED_ROUTES_IP_ALLOW_LIST" | default dict) -}}
+      {{ if eq $key "groups" -}}
+      {{ range $group := $value -}}
+      {{ if $.Values.allowlist_groups -}}
+      {{ $members := get $.Values.allowlist_groups $group | default dict -}}
+      {{ if not $members }}{{ fail (printf "Unknown allowlist group %q" $group) }}{{ end -}}
+      {{ $ips = concat $ips (values $members) -}}
+      {{ end -}}
+      {{ end -}}
+      {{ else -}}
+      {{ $ips = append $ips $value -}}
+      {{ end -}}
+      {{ end -}}
+      {{ $ips = $ips | uniq | sortAlpha -}}
+      {{ if $ips -}}
+      # Default-deny: only the allowed IPs can reach paths that are not unrestricted
+      SecRule REQUEST_FILENAME "!@rx ^(/|({{ range $i, $path := .Values.ingress.unrestricted_paths }}{{ if $i }}|{{ end }}{{ $path | lower | regexQuoteMeta }}{{ end }})(/.*)?)$" "id:800004,phase:1,t:urlDecodeUni,t:normalisePath,t:lowercase,{{ .Values.ingress.restricted_routes_action }},log,chain,tag:github_team=haha,tag:namespace={{ .Release.Namespace }}"
+        SecRule REMOTE_ADDR "!@ipMatch {{ $ips | join "," }}" "t:none"
+      {{ end -}}
       SecDefaultAction "phase:2,pass,log,tag:github_team=haha"
       SecDefaultAction "phase:4,pass,log,tag:github_team=haha"
       {{ if .Values.ingress.modsecurity_audit_enabled -}}

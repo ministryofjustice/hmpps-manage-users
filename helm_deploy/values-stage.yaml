@@ -8,6 +8,16 @@ generic-service:
     host: manage-users-stage.hmpps.service.justice.gov.uk
     modsecurity_audit_enabled: true
     className: modsec-non-prod
+    # Dry run: logs requests the IP rule would block. Remove this line to start denying them.
+    restricted_routes_action: pass
+
+  # Only these IPs can reach the restricted routes, see the IP allow-list section in helm_deploy/README.md
+  allowlist_envs:
+    RESTRICTED_ROUTES_IP_ALLOW_LIST:
+      groups:
+        - digital_staff_and_mojo
+        - prisons
+        - moj_cloud_platform
 
   env:
     INGRESS_URL: https://manage-users-stage.hmpps.service.justice.gov.uk

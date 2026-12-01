@@ -15,6 +15,12 @@ function get<T>(name: string, fallback: T, options = { requireInProduction: fals
 
 const requiredInProduction = { requireInProduction: true }
 
+const commaSeparatedList = (value: string): string[] =>
+  value
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(entry => entry.length > 0)
+
 const auditConfig = (): AuditClientConfig => {
   const auditEnabled = get('AUDIT_ENABLED', 'false') === 'true'
   return {
@@ -105,4 +111,9 @@ export default {
     },
   },
   downloadRecordLimit: Number(get('DPS_SEARCH_DOWNLOAD_LINK_LIMIT', 20000)),
+  restrictedRoutes: {
+    enabled: get('RESTRICTED_ROUTES_ENABLED', 'false') === 'true',
+    // not requiredInProduction: get() treats an empty value as missing, so it would throw where no list is set yet
+    ipAllowList: commaSeparatedList(get('RESTRICTED_ROUTES_IP_ALLOW_LIST', '')),
+  },
 }

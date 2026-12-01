@@ -2,6 +2,7 @@
 {%- from "govuk/components/tag/macro.njk" import govukTag -%}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
 
 {% set title =  "Manage user accounts" %}
 {% set mainClasses = "govuk-body" %}
@@ -45,10 +46,16 @@
             </li>
           {% endfor %}
         </ul>
-      {% else %}
+      {% elif not tilesHiddenForIp %}
         <p class="govuk-body" data-qa="no-admin-functions-message">
           There are no admin functions associated with your account.
         </p>
+      {% endif %}
+      {% if tilesHiddenForIp %}
+        {{ govukInsetText({
+          text: "Some functions are only available from an approved network, so they are not shown here.",
+          attributes: { "data-qa": "restricted-network-message" }
+        }) }}
       {% endif %}
     </div>
   </div>

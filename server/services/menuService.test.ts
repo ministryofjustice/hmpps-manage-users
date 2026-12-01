@@ -268,5 +268,53 @@ describe('MenuService', () => {
         },
       ])
     })
+
+    describe('when the request is not from an allowed IP', () => {
+      const allRoles = [
+        'MAINTAIN_ACCESS_ROLES',
+        'CREATE_USER',
+        'MAINTAIN_EMAIL_DOMAINS',
+        'MAINTAIN_OAUTH_USERS',
+        'ROLES_ADMIN',
+        'CONTRACT_MANAGER_VIEW_GROUP',
+        'MANAGE_USER_BULK_JOBS',
+        'MANAGE_USER_ALLOW_LIST',
+      ]
+
+      it('should only return tiles for unrestricted routes', async () => {
+        manageUserAllowListHelper.isEnabled = jest.fn(() => true)
+        menuService = new MenuService(manageUsersApiClient)
+
+        const tiles = menuService.getTiles(allRoles, false)
+
+        expect(tiles.map(tile => tile.dataQa)).toEqual(['maintain_auth_users_link', 'create_auth_user_link'])
+      })
+
+      it('should return every tile for the roles when the request is from an allowed IP', async () => {
+        manageUserAllowListHelper.isEnabled = jest.fn(() => true)
+        menuService = new MenuService(manageUsersApiClient)
+
+        const tiles = menuService.getTiles(allRoles, true)
+
+        expect(tiles.map(tile => tile.dataQa)).toEqual(
+          expect.arrayContaining([
+            'search_with_filter_dps_users',
+            'create_dps_user_link',
+            'view_email_domains_link',
+            'manage_groups_link',
+            'view_roles_link',
+            'search_user_allow_list',
+            'view_crs_group_users_link',
+            'create_bulk_user_roles_link',
+            'view_bulk_user_roles_link',
+          ]),
+        )
+        expect(menuService.getTiles(allRoles)).toEqual(tiles)
+      })
+
+      it('should return no tiles when the user only has roles for restricted routes', async () => {
+        expect(menuService.getTiles(['MAINTAIN_ACCESS_ROLES', 'ROLES_ADMIN'], false)).toEqual([])
+      })
+    })
   })
 })

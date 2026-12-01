@@ -1,0 +1,16 @@
+{% extends "../partials/layout.njk" %}
+
+{% set pageTitle = applicationName + " - Not available from your network" %}
+{% set mainClasses = "govuk-body" %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l" data-qa="ip-restricted-heading">This page is not available from your network</h1>
+      <p class="govuk-body">This function can only be used from an approved network.</p>
+      <p class="govuk-body">
+        <a class="govuk-link" href="/">Return to the menu</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

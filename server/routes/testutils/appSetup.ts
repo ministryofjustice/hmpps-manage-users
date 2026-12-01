@@ -40,6 +40,7 @@ function appSetup(services: Partial<Services>, production: boolean, userSupplier
   const app = express()
 
   app.set('view engine', 'njk')
+  app.set('trust proxy', 1)
 
   nunjucksSetup(app)
   app.use(setUpWebSession())
