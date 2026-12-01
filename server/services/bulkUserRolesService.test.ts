@@ -1,9 +1,4 @@
-import {
-  BulkUserRoleAdditionsJobDetails,
-  BulkUserRoleAdditionsJobSummary,
-  PagedList,
-  UserRole,
-} from 'manageUsersApiClient'
+import { BulkUserRoleAdditionsJobDetails, BulkUserRoleAdditionsJobSummary, PagedList } from 'manageUsersApiClient'
 import { Response } from 'superagent'
 import ManageUsersApiClient from '../data/manageUsersApiClient'
 import BulkUserRolesService from './bulkUserRolesService'

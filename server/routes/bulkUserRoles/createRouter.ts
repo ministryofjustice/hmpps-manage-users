@@ -17,7 +17,7 @@ import {
   validateFormOrRedirect,
 } from '../../middleware/route/formMiddleware'
 import { EventType } from '../audit'
-import BulkUserRolesService, { CsvValidationError } from '../../services/bulkUserRolesService'
+import { CsvValidationError } from '../../services/bulkUserRolesService'
 import { BulkUserRolesRequestSession, BulkUserRolesSummary } from './types'
 import { validateJiraReference, validateSelectedRoles } from '../../presentation/validation/bulkUserRolesValidation'
 import RolesService from '../../services/rolesService'

@@ -6,7 +6,6 @@ import {
   BulkUserRoleAdditionsJobSummary,
   BulkUserRoleAdditionsResponse,
   PagedList,
-  UserRole,
 } from 'manageUsersApiClient'
 import ManageUsersApiClient, { UploadedCsvFile } from '../data/manageUsersApiClient'
 import CsvValidationError from './csvValidationError'
