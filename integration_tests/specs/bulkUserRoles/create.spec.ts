@@ -1,5 +1,6 @@
 import path from 'path'
 import { expect, Page, test } from '@playwright/test'
+import type { components } from '../../../server/@types/manageUsersApi'
 import { login, resetStubs } from '../../testUtils'
 import manageUsersApi from '../../mockApis/manageUsersApi'
 import { getMatchingRequests } from '../../mockApis/wiremock'
@@ -12,10 +13,14 @@ import UploadUsersPage from '../../pages/bulkUserRoles/uploadUsersPage'
 import SummaryPage from '../../pages/bulkUserRoles/summaryPage'
 import ConfirmationPage from '../../pages/bulkUserRoles/confirmationPage'
 
-const roles = [
-  { roleCode: 'MAINTAIN_ACCESS_ROLES', roleName: 'Maintain Roles', roleDescription: 'Maintain Roles' },
-  { roleCode: 'USER_ADMIN', roleName: 'User Admin', roleDescription: 'User Admin' },
-  { roleCode: 'SAR_DATA_ACCESS', roleName: 'SAR Data Access', roleDescription: 'SAR Data Access' },
+type Role = components['schemas']['RoleDto']
+
+const adminType = [{ adminTypeCode: 'DPS_ADM', adminTypeName: 'DPS Central Administrator' }]
+
+const roles: Role[] = [
+  { roleCode: 'MAINTAIN_ACCESS_ROLES', roleName: 'Maintain Roles', roleDescription: 'Maintain Roles', adminType },
+  { roleCode: 'USER_ADMIN', roleName: 'User Admin', roleDescription: 'User Admin', adminType },
+  { roleCode: 'SAR_DATA_ACCESS', roleName: 'SAR Data Access', roleDescription: 'SAR Data Access', adminType },
 ]
 
 const resolveFixturePath = (filename: string) => path.join(__dirname, '..', '..', 'fixtures', 'bulkUserRoles', filename)
@@ -98,11 +103,11 @@ test.describe('Create bulk user roles request', () => {
   })
 
   test('Should show error if more than the maximum roles are selected', async ({ page }) => {
-    const manyRoles = [
+    const manyRoles: Role[] = [
       ...roles,
-      { roleCode: 'ROLE_4', roleName: 'Role 4', roleDescription: 'Role 4' },
-      { roleCode: 'ROLE_5', roleName: 'Role 5', roleDescription: 'Role 5' },
-      { roleCode: 'ROLE_6', roleName: 'Role 6', roleDescription: 'Role 6' },
+      { roleCode: 'ROLE_4', roleName: 'Role 4', roleDescription: 'Role 4', adminType },
+      { roleCode: 'ROLE_5', roleName: 'Role 5', roleDescription: 'Role 5', adminType },
+      { roleCode: 'ROLE_6', roleName: 'Role 6', roleDescription: 'Role 6', adminType },
     ]
     await manageUsersApi.stubDpsRoles('DPS_ADM', manyRoles)
     await enterJiraReference(page, '1234567890')
