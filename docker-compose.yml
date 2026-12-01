@@ -66,6 +66,8 @@ services:
       - SPRING_PROFILES_ACTIVE=dev
       - HMPPS_AUTH_ENDPOINT_URL=http://hmpps-auth:8080/auth
       - EXTERNAL_USERS_ENDPOINT_URL=http://hmpps-external-users-api:8080
+      - AUTHORIZATION_SERVER_TOKEN_ENDPOINT_URL=http://hmpps-auth:8080/auth/oauth/token
+      - NOMIS_ENDPOINT_URL=http://nomis-user-roles-api:8080
       - SPRING_DATASOURCE_URL=jdbc:postgresql://manage-users-db:5432/manage-users-db
       - SPRING_DATASOURCE_USERNAME=admin
       - SPRING_DATASOURCE_PASSWORD=admin_password
