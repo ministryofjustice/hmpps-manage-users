@@ -10,9 +10,11 @@ import { CsvValidationError } from '../../services/bulkUserRolesService'
 import { HttpStatusCode } from '../../utils/utils'
 
 const bulkUserRolesService = {
-  getSelectableRoles: jest.fn(),
   countAndValidateUsersCsv: jest.fn(),
   submitBulkUserRoleAdditionsJob: jest.fn(),
+}
+const rolesService = {
+  getAssignableRoles: jest.fn(),
 }
 const auditService = createAuditServiceMock()
 
@@ -31,7 +33,7 @@ let flashStore: FlashStore
 
 const buildApp = (roles: string[] = [AuthRole.MANAGE_USER_BULK_JOBS]) =>
   appWithAllRoutes({
-    services: { bulkUserRolesService, auditService } as never,
+    services: { bulkUserRolesService, auditService, rolesService } as never,
     userSupplier: () => userWithRoles(roles),
   })
 
@@ -49,7 +51,7 @@ const completeRequest = async (a: ReturnType<typeof agent>) => {
 
 beforeEach(() => {
   flashStore = useInMemoryFlash()
-  bulkUserRolesService.getSelectableRoles.mockResolvedValue([
+  rolesService.getAssignableRoles.mockResolvedValue([
     { roleCode: 'ROLE_A', roleName: 'Role A' },
     { roleCode: 'ROLE_B', roleName: 'Role B' },
     { roleCode: 'ROLE_C', roleName: 'Role C' },
@@ -144,7 +146,7 @@ describe('select roles', () => {
 
   it('flashes an error when too many roles are selected', async () => {
     const { maxBulkRolesSelection } = config.app
-    bulkUserRolesService.getSelectableRoles.mockResolvedValue(
+    rolesService.getAssignableRoles.mockResolvedValue(
       Array.from({ length: maxBulkRolesSelection + 1 }, (_, i) => ({ roleCode: `R${i}`, roleName: `Role ${i}` })),
     )
     const selectedRoles = Array.from({ length: maxBulkRolesSelection + 1 }, (_, i) => `R${i}`)

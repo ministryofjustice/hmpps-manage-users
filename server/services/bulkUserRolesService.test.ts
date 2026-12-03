@@ -1,9 +1,4 @@
-import {
-  BulkUserRoleAdditionsJobDetails,
-  BulkUserRoleAdditionsJobSummary,
-  PagedList,
-  UserRole,
-} from 'manageUsersApiClient'
+import { BulkUserRoleAdditionsJobDetails, BulkUserRoleAdditionsJobSummary, PagedList } from 'manageUsersApiClient'
 import { Response } from 'superagent'
 import ManageUsersApiClient from '../data/manageUsersApiClient'
 import BulkUserRolesService from './bulkUserRolesService'
@@ -34,18 +29,6 @@ describe('BulkUserRolesService', () => {
       originalname: 'users.csv',
       buffer: Buffer.from(content),
     }) as Express.Multer.File
-
-  describe('getSelectableRoles', () => {
-    it('delegates to the api client', async () => {
-      const response: UserRole[] = [{ roleCode: 'ROLE_1', roleName: 'Role 1', roleDescription: 'Role 1 description' }]
-      apiClient.searchableRoles.mockResolvedValue(response)
-
-      const result = await service.getSelectableRoles(token)
-
-      expect(apiClient.searchableRoles).toHaveBeenCalledWith(token)
-      expect(result).toBe(response)
-    })
-  })
 
   describe('getBulkUserRoleAdditionsJobs', () => {
     it('delegates to the api client', async () => {
