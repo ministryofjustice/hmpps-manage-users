@@ -2,6 +2,7 @@ import ManageUsersApiClient from '../data/manageUsersApiClient'
 import { MenuTile, RoleSpecificMenuTile } from './menuTiles'
 import manageUserAllowListHelper from '../utils/manageUserAllowListHelper'
 import paths from '../routes/paths'
+import { isUnrestrictedPath } from '../routes/ipRestrictions'
 
 export default class MenuService {
   constructor(private readonly manageUsersApiClient: ManageUsersApiClient) {}
@@ -12,7 +13,7 @@ export default class MenuService {
       : Promise.resolve('')
   }
 
-  getTiles(userRoles: string[]): MenuTile[] {
+  getTiles(userRoles: string[], ipAllowed = true): MenuTile[] {
     const tilesForRoles = Array.from(
       userRoles
         .reduce<Map<string, RoleSpecificMenuTile>>((acc, userRole) => {
@@ -26,6 +27,7 @@ export default class MenuService {
         .values(),
     )
     return tilesForRoles
+      .filter(tile => ipAllowed || isUnrestrictedPath(tile.href))
       .sort((a, b) => a.order - b.order)
       .map(tile => {
         const { roles, rolePredicate, order, ...menuTile } = tile

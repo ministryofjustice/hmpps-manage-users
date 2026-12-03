@@ -23,7 +23,7 @@ export default function createApp(services: Services): express.Application {
   const app = express()
 
   app.set('json spaces', 2)
-  app.set('trust proxy', true)
+  app.set('trust proxy', 1)
   app.set('port', process.env.PORT || 3000)
 
   app.use(setUpHealthChecks(services.applicationInfo))
