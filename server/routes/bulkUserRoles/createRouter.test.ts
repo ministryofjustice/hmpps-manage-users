@@ -242,7 +242,6 @@ describe('submit', () => {
     roles: ['ROLE_A', 'ROLE_B'],
     usersCsv: 'users.csv',
     totalNumberOfUsers: 2,
-    targetUsers: ['USER1', 'USER2'],
   }
   it('redirects to the summary when the request is incomplete', async () => {
     const res = await request(app).post(submitUrl)
