@@ -11,6 +11,7 @@ import { HttpStatusCode } from '../../utils/utils'
 
 const bulkUserRolesService = {
   countAndValidateUsersCsv: jest.fn(),
+  getUserIdsFromCsv: jest.fn(),
   submitBulkUserRoleAdditionsJob: jest.fn(),
 }
 const rolesService = {
@@ -57,7 +58,8 @@ beforeEach(() => {
     { roleCode: 'ROLE_C', roleName: 'Role C' },
   ])
   bulkUserRolesService.countAndValidateUsersCsv.mockResolvedValue(2)
-  bulkUserRolesService.submitBulkUserRoleAdditionsJob.mockResolvedValue(undefined)
+  bulkUserRolesService.getUserIdsFromCsv.mockResolvedValue(['USER1', 'USER2'])
+  bulkUserRolesService.submitBulkUserRoleAdditionsJob.mockResolvedValue({ id: 'job-1' })
   app = buildApp()
 })
 
@@ -235,6 +237,12 @@ describe('summary', () => {
 })
 
 describe('submit', () => {
+  const expectedDetails = {
+    jiraReference: 'JIRA-1',
+    roles: ['ROLE_A', 'ROLE_B'],
+    usersCsv: 'users.csv',
+    totalNumberOfUsers: 2,
+  }
   it('redirects to the summary when the request is incomplete', async () => {
     const res = await request(app).post(submitUrl)
 
@@ -256,12 +264,19 @@ describe('submit', () => {
       ['ROLE_A', 'ROLE_B'],
       { buffer: csv, originalname: 'users.csv' },
     )
-    expect(auditService.logAuditEvent).toHaveBeenCalledWith({
-      what: EventType.SUBMIT_BULK_USER_ROLE_ADDITIONS_ATTEMPT,
+    expect(auditService.logAuditEvent).toHaveBeenCalledTimes(2)
+    const [attempt, success] = auditService.logAuditEvent.mock.calls.map(([event]) => event)
+    expect(attempt).toEqual({
+      what: EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_ATTEMPT,
       who: user.username,
-      subjectId: 'JIRA-1',
-      subjectType: 'JIRA_REFERENCE',
-      details: { roles: ['ROLE_A', 'ROLE_B'], usersCsv: 'users.csv' },
+      subjectType: 'NOT_APPLICABLE',
+      correlationId: expect.any(String),
+      details: expectedDetails,
+    })
+    expect(success).toEqual({
+      ...attempt,
+      what: EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_SUCCESS,
+      details: { ...expectedDetails, bulkUserJobId: 'job-1' },
     })
   })
 
@@ -276,6 +291,44 @@ describe('submit', () => {
     expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).toHaveBeenCalledTimes(1)
   })
 
+  it('shows the confirmation and clears the request when the success audit fails', async () => {
+    auditService.logAuditEvent.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('sqs down'))
+    const a = agent()
+    await completeRequest(a)
+
+    const res = await a.post(submitUrl)
+
+    expect(res.status).toBe(HttpStatusCode.OK)
+    expect(res.text).toContain(paths.bulkUserRoles.view.list.pattern)
+    const resubmit = await a.post(submitUrl)
+    expect(resubmit.headers.location).toBe(summaryUrl)
+    expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).toHaveBeenCalledTimes(1)
+  })
+
+  it('still submits the job when the attempt cannot be audited', async () => {
+    auditService.logAuditEvent.mockRejectedValueOnce(new Error('sqs down'))
+    const a = agent()
+    await completeRequest(a)
+
+    const res = await a.post(submitUrl)
+
+    expect(res.status).toBe(HttpStatusCode.OK)
+    expect(res.text).toContain(paths.bulkUserRoles.view.list.pattern)
+    expect(bulkUserRolesService.submitBulkUserRoleAdditionsJob).toHaveBeenCalledTimes(1)
+  })
+
+  it('still flashes an error and redirects when the failure audit fails', async () => {
+    bulkUserRolesService.submitBulkUserRoleAdditionsJob.mockRejectedValue(new Error('boom'))
+    auditService.logAuditEvent.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('sqs down'))
+    const a = agent()
+    await completeRequest(a)
+
+    const res = await a.post(submitUrl)
+
+    expect(res.headers.location).toBe(summaryUrl)
+    expect(flashStore.errors).toEqual([{ text: 'Internal Server Error' }])
+  })
+
   it('audits a failure, flashes an error and keeps the request when the submit fails', async () => {
     bulkUserRolesService.submitBulkUserRoleAdditionsJob.mockRejectedValue(new Error('boom'))
     const a = agent()
@@ -285,12 +338,14 @@ describe('submit', () => {
 
     expect(res.headers.location).toBe(summaryUrl)
     expect(flashStore.errors).toEqual([{ text: 'Internal Server Error' }])
-    expect(auditService.logAuditEvent).toHaveBeenCalledWith({
-      what: EventType.SUBMIT_BULK_USER_ROLE_ADDITIONS_FAILURE,
-      who: user.username,
-      subjectId: 'JIRA-1',
-      subjectType: 'JIRA_REFERENCE',
+    expect(auditService.logAuditEvent).toHaveBeenCalledTimes(2)
+    const [attempt, failure] = auditService.logAuditEvent.mock.calls.map(([event]) => event)
+    expect(failure).toEqual({
+      ...attempt,
+      what: EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_FAILURE,
+      details: { ...expectedDetails, failureReason: 'boom' },
     })
+    expect(attempt.what).toBe(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_ATTEMPT)
     const summaryPage = await a.get(summaryUrl)
     expect(summaryPage.text).toContain('JIRA-1')
   })

@@ -229,34 +229,52 @@ export default (services: Services): Router => {
       return res.redirect(paths.bulkUserRoles.create.summary.pattern)
     }
 
-    const { jiraReference, roles, usersFile } = details
+    const { jiraReference, roles, usersFile, totalNumberOfUsers } = details
+    const usersCsv = { buffer: Buffer.from(usersFile.data, 'base64'), originalname: usersFile.filename }
 
-    await auditService.logAuditEvent({
-      what: EventType.SUBMIT_BULK_USER_ROLE_ADDITIONS_ATTEMPT,
-      who: username,
-      subjectId: jiraReference,
-      subjectType: 'JIRA_REFERENCE',
-      details: { roles, usersCsv: usersFile.filename },
-    })
+    // The whole multi-page journey is audited as a single business action. The usernames in the file are
+    // deliberately not included: a large file would exceed the SQS audit message size limit.
+    const requestDetails = {
+      jiraReference,
+      roles,
+      usersCsv: usersFile.filename,
+      totalNumberOfUsers,
+    }
+    const correlationId = crypto.randomUUID()
+    // A failure to record an audit event is logged but never changes what the user sees, or stops the job being
+    // submitted (or leaves the request in the session, which would let them submit a duplicate job).
+    const audit = async (what: EventType, extraDetails?: object) => {
+      try {
+        await auditService.logAuditEvent({
+          what,
+          who: username,
+          subjectType: 'NOT_APPLICABLE',
+          correlationId,
+          details: { ...requestDetails, ...extraDetails },
+        })
+      } catch (auditError) {
+        logger.error(`failed to record ${what} audit event, correlationId ${correlationId}`, auditError)
+      }
+    }
 
+    await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_ATTEMPT)
+
+    let jobId: string
     try {
-      await bulkUserRolesService.submitBulkUserRoleAdditionsJob(token, jiraReference, roles, {
-        buffer: Buffer.from(usersFile.data, 'base64'),
-        originalname: usersFile.filename,
-      })
+      const response = await bulkUserRolesService.submitBulkUserRoleAdditionsJob(token, jiraReference, roles, usersCsv)
+      jobId = response.id
     } catch (err) {
       logger.error('submit bulk user roles request unsuccessful', err)
-      await auditService.logAuditEvent({
-        what: EventType.SUBMIT_BULK_USER_ROLE_ADDITIONS_FAILURE,
-        who: username,
-        subjectId: jiraReference,
-        subjectType: 'JIRA_REFERENCE',
+      await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_FAILURE, {
+        failureReason: err instanceof Error ? err.message : String(err),
       })
       flashErrors(req, [{ text: 'Internal Server Error' }])
       return res.redirect(paths.bulkUserRoles.create.summary.pattern)
     }
 
     delete req.session.bulkUserRolesRequest
+    await audit(EventType.CREATE_BULK_USER_ROLE_ASSIGNMENT_SUCCESS, { bulkUserJobId: jobId })
+
     return res.render('pages/bulkUserRoles/confirmation', {
       jiraReference,
       viewRequestsUrl: paths.bulkUserRoles.view.list.pattern,
